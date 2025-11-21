@@ -3,6 +3,8 @@
 #include <sstream>
 #include <complex>
 #include "ComplexPlane.h"
+#include "utilities.h"
+#include <thread>
 
 using namespace sf;
 using namespace std;
@@ -70,25 +72,49 @@ void ComplexPlane::updateRender()
 {
 	if (m_state == State::CALCULATING)
 	{
-		int pixelHeight = m_pixel_size.y;
-		int pixelWidth = m_pixel_size.x;
+		//timer start~
+		Utilities::Timer tmr;
 
-		for (int i = 0; i < pixelHeight; i++)
-		{
-			for (int j = 0; j < pixelWidth; j++)
-			{
-				m_vArray[i * pixelWidth + j].position = { (float)j, (float)i };
+		updateRenderPart();
+		//Multi-threading always fail...
+		//thread thrd1(&ComplexPlane::updateRenderPart);
+		//thread thrd2(&ComplexPlane::updateRenderPart, 2, 2);
 
-				Vector2f pt = mapPixelToCoords({ j, i });
-				int cnt = countIterations(pt);
+		//thrd1.join();
+		//thrd2.join();
 
-				Uint8 r, g, b;
-				iterationsToRGB(cnt, r, g, b);
-				m_vArray[i * pixelWidth + j].color = { r, g, b };
-			}
-		}
+		//timer end #
+		cout << "updateRender() used " << tmr.elapsed_seconds() << " seconds." << endl;
 
 		m_state = State::DISPLAYING;
+	}
+}
+//+
+//void ComplexPlane::updateRenderPart(int numerator, int denominator)
+void ComplexPlane::updateRenderPart()
+{
+	int numerator = 1;
+	int denominator = 1;
+
+	int pixelHeight = m_pixel_size.y;
+	int pixelWidth = m_pixel_size.x / denominator;
+
+	int rndrStartX = (numerator - 1) * pixelWidth;
+	int rndrEndX = numerator * pixelWidth;
+
+	for (int i = 0; i < pixelHeight; i++)
+	{
+		for (int j = rndrStartX; j < rndrEndX; j++)
+		{
+			m_vArray[i * pixelWidth + j].position = { (float)j, (float)i };
+
+			Vector2f pt = mapPixelToCoords({ j, i });
+			int cnt = countIterations(pt);
+
+			Uint8 r, g, b;
+			iterationsToRGB(cnt, r, g, b);
+			m_vArray[i * pixelWidth + j].color = { r, g, b };
+		}
 	}
 }
 
@@ -103,8 +129,6 @@ int ComplexPlane::countIterations(Vector2f coord)
 	while (abs(z) < 2.0 && i < 64)
 	{
 		z = z * z + c;
-		//cout << "z_" << i << "= " << z << endl;
-		//cout << "|z| = " << abs(c) << endl;
 		i++;
 	}
 	return i;
@@ -156,7 +180,7 @@ void ComplexPlane::iterationsToRGB(size_t count, Uint8& r, Uint8& g, Uint8& b)
 	//r = c;	g = c;  b = c;
 }
 
-Vector2f ComplexPlane::mapPixelToCoords(Vector2i mousePixel)
+Vector2f ComplexPlane::mapPixelToCoords(Vector2i mousePixel) const
 {
 	float cx = m_plane_center.x - m_plane_size.x / 2.0;
 	float cy = m_plane_center.y - m_plane_size.y / 2.0;
