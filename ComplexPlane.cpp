@@ -1,6 +1,6 @@
 #include <SFML/Graphics.hpp>
 #include <iostream>
-#include <sstream>>
+#include <sstream>
 #include <complex>
 #include "ComplexPlane.h"
 
@@ -12,7 +12,7 @@ ComplexPlane::ComplexPlane(int pixelWidth, int pixelHeight)
 	m_pixel_size = { pixelWidth, pixelHeight };
 	m_aspectRatio = static_cast<float>(pixelHeight) / pixelWidth;
 	m_plane_center = { 0, 0 };
-	m_plane_size = { BASE_WIDTH, BASE_HEIGHT * m_aspectRatio };	//??
+	m_plane_size = { BASE_WIDTH, BASE_HEIGHT * m_aspectRatio };
 	m_zoomCount = 0;
 	m_state = State::CALCULATING;
 	m_vArray.setPrimitiveType(Points);
@@ -112,9 +112,48 @@ int ComplexPlane::countIterations(Vector2f coord)
 
 void ComplexPlane::iterationsToRGB(size_t count, Uint8& r, Uint8& g, Uint8& b)
 {
+	// HSL color mapping, fix S = 100% and L = 50%, H: 0 ~ 360
+	float h = static_cast<float>(count) / MAX_ITER;
+	if (h >= 5.0 / 6)
+	{
+		r = 255;
+		g = 0;
+		b = (6 - h) * 255;
+	}
+	else if (h >= 4.0 / 6)
+	{
+		r = (h - 4) * 255;
+		g = 0;
+		b = 255;
+	}
+	else if (h >= 3.0 / 6)
+	{
+		r = 0;
+		g = (4 - h) * 255;
+		b = 255;
+	}
+	else if (h >= 2.0 / 6)
+	{
+		r = 0;
+		g = 255;
+		b = (h - 2) * 255;
+	}
+	else if (h >= 1.0 / 6)
+	{
+		r = (2 - h) * 255;
+		g = 255;
+		b = 0;
+	}
+	else
+	{
+		r = 255;
+		g = h * 255;
+		b = 0;
+	}
+	
 	//gray scale
-	Uint8 c = 255 * static_cast<float>((MAX_ITER - count)) / MAX_ITER;
-	r = c;	g = c;  b = c;
+	//Uint8 c = 255 * static_cast<float>((MAX_ITER - count)) / MAX_ITER;
+	//r = c;	g = c;  b = c;
 }
 
 Vector2f ComplexPlane::mapPixelToCoords(Vector2i mousePixel)

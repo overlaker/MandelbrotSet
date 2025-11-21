@@ -8,8 +8,10 @@ using namespace std;
 
 int main()
 {
-	int scrWidth = VideoMode::getDesktopMode().width / 2;
-	int scrHeight = VideoMode::getDesktopMode().height / 2;
+	int scrWidth = VideoMode::getDesktopMode().width;
+	if (scrWidth > 1900) scrWidth = 1900;	//instead of 1920
+	int scrHeight = VideoMode::getDesktopMode().height;
+	if (scrHeight > 1000) scrHeight = 1000;	//instead of 1080
 	cout << "ViewPort: " << scrWidth << ", " << scrHeight << endl;
 	VideoMode vm(scrWidth, scrHeight);
 
@@ -30,7 +32,7 @@ int main()
 	{
 		hintText.setFont(font);
 		hintText.setCharacterSize(24); // in pixels, not points!
-		hintText.setFillColor(sf::Color::Red);
+		hintText.setFillColor(sf::Color::Black);
 		//hintText.setStyle(sf::Text::Bold | sf::Text::Underlined);
 	}
 
@@ -55,11 +57,13 @@ int main()
 				if (event.mouseButton.button == sf::Mouse::Left)
 				{
 					cout << "Point(L): ";
+					cPlane.setCenter({ event.mouseButton.x, event.mouseButton.y });
 					cPlane.zoomIn();
 				}
 				else if (event.mouseButton.button == sf::Mouse::Right)
 				{
 					cout << "Point(R): ";
+					cPlane.setCenter({ event.mouseButton.x, event.mouseButton.y });
 					cPlane.zoomOut();
 				}
 				cout << event.mouseButton.x << ", " << event.mouseButton.y << endl;
