@@ -1,5 +1,6 @@
 #include <SFML/Graphics.hpp>
 #include <iostream>
+#include <thread>
 #include "ComplexPlane.h"
 
 // Make code easier to type with "using namespace"
@@ -8,6 +9,10 @@ using namespace std;
 
 int main()
 {
+	//detect number of CPU cores:
+	int nCores = std::thread::hardware_concurrency();
+	cout << nCores << " CPU cores!" << endl;
+
 	int scrWidth = VideoMode::getDesktopMode().width;
 	if (scrWidth > 1900) scrWidth = 1900;	//instead of 1920
 	int scrHeight = VideoMode::getDesktopMode().height;
@@ -19,7 +24,7 @@ int main()
 	RenderWindow window(vm, "Mandelbrot Set", Style::Default);
 
 	//Construct the ComplexPlane
-	ComplexPlane cPlane(scrWidth, scrHeight);
+	ComplexPlane cPlane(scrWidth, scrHeight, nCores);
 
 	//Construct the Font and Text objects with styles
 	sf::Font font;

@@ -3,11 +3,14 @@
 #include <sstream>
 #include <complex>
 #include "ComplexPlane.h"
+#include "utilities.h"
+#include <thread>
+#include <vector>
 
 using namespace sf;
 using namespace std;
 
-ComplexPlane::ComplexPlane(int pixelWidth, int pixelHeight)
+ComplexPlane::ComplexPlane(int pixelWidth, int pixelHeight, int numberCores)
 {
 	m_pixel_size = { pixelWidth, pixelHeight };
 	m_aspectRatio = static_cast<float>(pixelHeight) / pixelWidth;
@@ -17,6 +20,8 @@ ComplexPlane::ComplexPlane(int pixelWidth, int pixelHeight)
 	m_state = State::CALCULATING;
 	m_vArray.setPrimitiveType(Points);
 	m_vArray.resize(pixelWidth * pixelHeight);		//Stores a 2D array~
+	//assign multi-thread cores count
+	m_cores_cnt = numberCores;
 }
 
 void ComplexPlane::draw(RenderTarget& target, RenderStates states) const
@@ -70,25 +75,51 @@ void ComplexPlane::updateRender()
 {
 	if (m_state == State::CALCULATING)
 	{
-		int pixelHeight = m_pixel_size.y;
-		int pixelWidth = m_pixel_size.x;
+		//timer start~
+		Utilities::Timer tmr;
 
-		for (int i = 0; i < pixelHeight; i++)
+		//updateRenderPart();	//Without multi-threading
+		
+		//** Multi-threading **
+		vector<thread*> trdArr;
+		for (int i = 1; i <= m_cores_cnt; i++)
 		{
-			for (int j = 0; j < pixelWidth; j++)
-			{
-				m_vArray[i * pixelWidth + j].position = { (float)j, (float)i };
-
-				Vector2f pt = mapPixelToCoords({ j, i });
-				int cnt = countIterations(pt);
-
-				Uint8 r, g, b;
-				iterationsToRGB(cnt, r, g, b);
-				m_vArray[i * pixelWidth + j].color = { r, g, b };
-			}
+			trdArr.push_back(new thread(&ComplexPlane::updateRenderPart, &(*this), i, m_cores_cnt));
 		}
+		for (thread* t : trdArr) t->join();
+
+		//timer end #
+		cout << "updateRender() used " << tmr.elapsed_seconds() << " seconds." << endl;
 
 		m_state = State::DISPLAYING;
+	}
+}
+//+
+//void ComplexPlane::updateRenderPart()
+//{
+//	int numerator = 1;
+//	int denominator = 1;
+void ComplexPlane::updateRenderPart(int numerator, int denominator)
+{
+	int pixelHeight = m_pixel_size.y / denominator;
+	int pixelWidth = m_pixel_size.x;
+
+	int rndrStartY = (numerator - 1) * pixelHeight;
+	int rndrEndY = numerator * pixelHeight;
+
+	for (int i = rndrStartY; i < rndrEndY; i++)
+	{
+		for (int j = 0; j < pixelWidth; j++)
+		{
+			m_vArray[i * pixelWidth + j].position = { (float)j, (float)i };
+
+			Vector2f pt = mapPixelToCoords({ j, i });
+			int cnt = countIterations(pt);
+
+			Uint8 r, g, b;
+			iterationsToRGB(cnt, r, g, b);
+			m_vArray[i * pixelWidth + j].color = { r, g, b };
+		}
 	}
 }
 
@@ -100,11 +131,11 @@ int ComplexPlane::countIterations(Vector2f coord)
 	complex<double> c(coord.x, coord.y);
 	complex<double> z = c;
 	int i = 0;
-	while (abs(z) < 2.0 && i < 64)
+	//while (abs(z) < 2.0 && i < 64)
+	//this is a little bit faster:
+	while((z.real() * z.real() + z.imag() + z.imag()) < 4.0 && i < 64)
 	{
 		z = z * z + c;
-		//cout << "z_" << i << "= " << z << endl;
-		//cout << "|z| = " << abs(c) << endl;
 		i++;
 	}
 	return i;
@@ -156,7 +187,7 @@ void ComplexPlane::iterationsToRGB(size_t count, Uint8& r, Uint8& g, Uint8& b)
 	//r = c;	g = c;  b = c;
 }
 
-Vector2f ComplexPlane::mapPixelToCoords(Vector2i mousePixel)
+Vector2f ComplexPlane::mapPixelToCoords(Vector2i mousePixel) const
 {
 	float cx = m_plane_center.x - m_plane_size.x / 2.0;
 	float cy = m_plane_center.y - m_plane_size.y / 2.0;
