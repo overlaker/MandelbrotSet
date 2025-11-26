@@ -14,7 +14,7 @@ enum class State { CALCULATING, DISPLAYING };
 class ComplexPlane : public Drawable
 {
 public:
-	ComplexPlane(int pixelWidth, int pixelHeight);
+	ComplexPlane(int pixelWidth, int pixelHeight, int numberCores);
 	void draw(RenderTarget& target, RenderStates states) const;
 	void zoomIn();
 	void zoomOut();
@@ -22,8 +22,8 @@ public:
 	void setMouseLocation(Vector2i mousePixel);
 	void loadText(Text& text);
 	void updateRender();
-	//void updateRenderPart(int numerator, int denominator);
-	void updateRenderPart();
+	//void updateRenderPart();
+	void updateRenderPart(int numerator, int denominator);
 private:
 	sf::VertexArray m_vArray;
 	State m_state;
@@ -33,6 +33,7 @@ private:
 	Vector2f m_plane_size;
 	int m_zoomCount;
 	float m_aspectRatio;
+	int m_cores_cnt;
 	//methods:
 	int countIterations(Vector2f coord);
 	void iterationsToRGB(size_t count, Uint8& r, Uint8& g, Uint8& b);

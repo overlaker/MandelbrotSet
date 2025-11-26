@@ -5,11 +5,12 @@
 #include "ComplexPlane.h"
 #include "utilities.h"
 #include <thread>
+#include <vector>
 
 using namespace sf;
 using namespace std;
 
-ComplexPlane::ComplexPlane(int pixelWidth, int pixelHeight)
+ComplexPlane::ComplexPlane(int pixelWidth, int pixelHeight, int numberCores)
 {
 	m_pixel_size = { pixelWidth, pixelHeight };
 	m_aspectRatio = static_cast<float>(pixelHeight) / pixelWidth;
@@ -19,6 +20,8 @@ ComplexPlane::ComplexPlane(int pixelWidth, int pixelHeight)
 	m_state = State::CALCULATING;
 	m_vArray.setPrimitiveType(Points);
 	m_vArray.resize(pixelWidth * pixelHeight);		//Stores a 2D array~
+	//assign multi-thread cores count
+	m_cores_cnt = numberCores;
 }
 
 void ComplexPlane::draw(RenderTarget& target, RenderStates states) const
@@ -75,13 +78,15 @@ void ComplexPlane::updateRender()
 		//timer start~
 		Utilities::Timer tmr;
 
-		updateRenderPart();
-		//Multi-threading always fail...
-		//thread thrd1(&ComplexPlane::updateRenderPart);
-		//thread thrd2(&ComplexPlane::updateRenderPart, 2, 2);
-
-		//thrd1.join();
-		//thrd2.join();
+		//updateRenderPart();	//Without multi-threading
+		
+		//** Multi-threading **
+		vector<thread*> trdArr;
+		for (int i = 1; i <= m_cores_cnt; i++)
+		{
+			trdArr.push_back(new thread(&ComplexPlane::updateRenderPart, &(*this), i, m_cores_cnt));
+		}
+		for (thread* t : trdArr) t->join();
 
 		//timer end #
 		cout << "updateRender() used " << tmr.elapsed_seconds() << " seconds." << endl;
@@ -90,21 +95,21 @@ void ComplexPlane::updateRender()
 	}
 }
 //+
-//void ComplexPlane::updateRenderPart(int numerator, int denominator)
-void ComplexPlane::updateRenderPart()
+//void ComplexPlane::updateRenderPart()
+//{
+//	int numerator = 1;
+//	int denominator = 1;
+void ComplexPlane::updateRenderPart(int numerator, int denominator)
 {
-	int numerator = 1;
-	int denominator = 1;
+	int pixelHeight = m_pixel_size.y / denominator;
+	int pixelWidth = m_pixel_size.x;
 
-	int pixelHeight = m_pixel_size.y;
-	int pixelWidth = m_pixel_size.x / denominator;
+	int rndrStartY = (numerator - 1) * pixelHeight;
+	int rndrEndY = numerator * pixelHeight;
 
-	int rndrStartX = (numerator - 1) * pixelWidth;
-	int rndrEndX = numerator * pixelWidth;
-
-	for (int i = 0; i < pixelHeight; i++)
+	for (int i = rndrStartY; i < rndrEndY; i++)
 	{
-		for (int j = rndrStartX; j < rndrEndX; j++)
+		for (int j = 0; j < pixelWidth; j++)
 		{
 			m_vArray[i * pixelWidth + j].position = { (float)j, (float)i };
 
@@ -126,7 +131,9 @@ int ComplexPlane::countIterations(Vector2f coord)
 	complex<double> c(coord.x, coord.y);
 	complex<double> z = c;
 	int i = 0;
-	while (abs(z) < 2.0 && i < 64)
+	//while (abs(z) < 2.0 && i < 64)
+	//this is a little bit faster:
+	while((z.real() * z.real() + z.imag() + z.imag()) < 4.0 && i < 64)
 	{
 		z = z * z + c;
 		i++;
